@@ -622,7 +622,13 @@ impl TagKind {
             Self::Span(_) => write_kind_compat(sc, struct_elem, StructRole2::Span),
             Self::InlineQuote(_) => write_kind_1_7(struct_elem, StructRole::Quote),
             Self::Note(_) => write_kind_1_7(struct_elem, StructRole::Note),
-            // `Note` before PDF 2.0
+            // `Note` before PDF 2.0; kept readable to PDF 1.7 readers, a `Note` in an
+            // explicit PDF 1.7 namespace that maps it to `FENote`
+            Self::FENote(_) if sc.writes_pdf17_types() => {
+                struct_elem.kind(StructRole::Note);
+                let ssn17 = sc.ssn17_ref();
+                struct_elem.namespace(ssn17);
+            }
             Self::FENote(_) => write_kind_compat(sc, struct_elem, StructRole2::FENote),
             Self::Reference(_) => write_kind_1_7(struct_elem, StructRole::Reference),
             Self::BibEntry(_) => write_kind_1_7(struct_elem, StructRole::BibEntry),
@@ -642,7 +648,15 @@ impl TagKind {
             Self::Em(_) => write_kind_rolemapped(sc, struct_elem, StructRole2::Em),
             Self::Hn(tag) => {
                 let role2 = StructRole2::Heading(tag.level());
-                if pdf_version < PdfVersion::Pdf20 {
+                let compat = role2.compatibility_1_7(RoleMapOpts::default());
+                if let (true, Some(role)) = (sc.writes_pdf17_types(), compat.into_pdf_1_7()) {
+                    // H1-H6, kept readable to PDF 1.7 readers
+                    struct_elem.kind(role);
+                } else if sc.writes_pdf17_types() {
+                    // a deeper heading: a PDF 2.0 type, role-mapped for PDF 1.7 readers
+                    sc.global_objects.custom_heading_roles.insert(tag.level());
+                    struct_elem.kind_2(role2, sc.pdf2_ns.ssn_ref);
+                } else if pdf_version < PdfVersion::Pdf20 {
                     // Dynamically register custom headings `Hn` if the level
                     // (`n >= 7`) isn't supported by PDF 1.7 and below.
                     let compat = role2.compatibility_1_7(RoleMapOpts::default());
@@ -725,13 +739,20 @@ fn write_kind_1_7(struct_elem: &mut StructElement, role: StructRole) {
 }
 
 /// If serializing a PDF 2.0 document, write a PDF 2.0 structure role, otherwise
-/// fall back to a compatible PDF 1.7 role.
+/// fall back to a compatible PDF 1.7 role. A PDF 2.0 document kept readable to
+/// PDF 1.7 readers ([`SerializeSettings::pdf17_compatible`]) gets the PDF 1.7
+/// role where it is the same.
+///
+/// [`SerializeSettings::pdf17_compatible`]: crate::SerializeSettings::pdf17_compatible
 fn write_kind_compat(
     sc: &mut SerializeContext,
     struct_elem: &mut StructElement,
     role: StructRole2,
 ) {
-    if sc.serialize_settings().pdf_version() < PdfVersion::Pdf20 {
+    let compat = role.compatibility_1_7(RoleMapOpts::default());
+    if let (true, Some(role)) = (sc.writes_pdf17_types(), compat.into_pdf_1_7()) {
+        struct_elem.kind(role);
+    } else if sc.serialize_settings().pdf_version() < PdfVersion::Pdf20 {
         let compat = role.compatibility_1_7(RoleMapOpts::default());
         struct_elem.kind(compat.role());
     } else {
@@ -903,7 +924,8 @@ impl TagGroup {
                 }
             }
         } else if matches!(self.tag, TagKind::Note(_))
-            || (matches!(self.tag, TagKind::FENote(_)) && pdf_version < PdfVersion::Pdf20)
+            || (matches!(self.tag, TagKind::FENote(_))
+                && (pdf_version < PdfVersion::Pdf20 || sc.writes_pdf17_types()))
         {
             // A note needs an id in PDF/UA-1 (an `FENote` is written as a `Note` before PDF 2.0).
             // Explicitly don't use `TagId::from_bytes` to disambiguate note IDs
@@ -1311,7 +1333,13 @@ impl TagTree {
         }
 
         let mut struct_elem = struct_elems.indirect(root_ref).start::<StructElement>();
-        write_kind_compat(sc, &mut struct_elem, StructRole2::Document);
+        if sc.writes_pdf17_types() {
+            // the same type in both namespaces, but PDF/UA-2 wants the root in
+            // PDF 2.0's (8.2.5.2): a PDF 1.7 reader sees a Document all the same
+            struct_elem.kind_2(StructRole2::Document, sc.pdf2_ns.ssn_ref);
+        } else {
+            write_kind_compat(sc, &mut struct_elem, StructRole2::Document);
+        }
         struct_elem.parent(struct_tree_ref);
         if let Some(lang) = &self.lang {
             if sc.serialize_settings().pdf_version() >= PdfVersion::Pdf14 {

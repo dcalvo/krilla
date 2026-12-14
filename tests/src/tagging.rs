@@ -1095,6 +1095,53 @@ fn tagging_refs_unknown_id() {
     );
 }
 
+/// Every kind of type a PDF 2.0 document kept readable to PDF 1.7 readers writes
+/// differently: types PDF 1.7 has (P, H1, the Document root), an `FENote` (a `Note`
+/// mapped to `FENote` by an explicit PDF 1.7 namespace), a PDF 2.0-only type
+/// (`Strong`, `H7`) and a custom one (`Datetime`), role-mapped for PDF 1.7 readers.
+fn tagging_pdf17_compatible_impl(document: &mut Document) {
+    let mut page = document.start_page();
+    let mut surface = page.surface();
+    let mut ids = vec![];
+    for (i, text) in ["heading", "deep", "text", "strong", "date", "note"]
+        .iter()
+        .enumerate()
+    {
+        let id = surface.start_tagged(ContentTag::Span(SpanTag::empty()));
+        surface.fill_text_(25.0 + 25.0 * i as f32, text);
+        surface.end_tagged();
+        ids.push(id);
+    }
+    surface.finish();
+    page.finish();
+
+    let mut tag_tree = TagTree::new();
+    let mut h1 = TagGroup::new(Tag::Hn(NonZeroU16::new(1).unwrap(), Some("heading".into())));
+    h1.push(ids[0]);
+    let mut h7 = TagGroup::new(Tag::Hn(NonZeroU16::new(7).unwrap(), Some("deep".into())));
+    h7.push(ids[1]);
+    let mut strong = TagGroup::new(Tag::Strong);
+    strong.push(ids[3]);
+    let mut date = TagGroup::new(Tag::Datetime);
+    date.push(ids[4]);
+    let mut par = TagGroup::new(Tag::P);
+    par.push(ids[2]);
+    par.push(strong);
+    par.push(date);
+    let mut note = TagGroup::new(Tag::FENote(NoteType::Footnote));
+    note.push(ids[5]);
+    tag_tree.push(h1);
+    tag_tree.push(h7);
+    tag_tree.push(par);
+    tag_tree.push(note);
+    document.set_tag_tree(tag_tree);
+}
+
+#[snapshot(document, settings_36)]
+fn tagging_pdf17_compatible_pdf_20(document: &mut Document) {
+    tagging_pdf17_compatible_impl(document);
+}
+
 /// A formula with its MathML as an associated file.
 fn tagging_associated_files_impl(document: &mut Document) {
     let mut page = document.start_page();

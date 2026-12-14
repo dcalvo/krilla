@@ -176,6 +176,24 @@ pub struct SerializeSettings {
     /// has written its standard metadata. Use this to add custom XMP properties
     /// such as `pdfuaid:part` for PDF/UA identification.
     pub custom_xmp: Option<fn(&mut xmp_writer::XmpWriter)>,
+    /// For a PDF 2.0 document: keep it as readable as it can be to readers that
+    /// predate PDF 2.0. No effect on earlier versions.
+    ///
+    /// - The file header says PDF 1.7 and the catalog's `/Version` says 2.0
+    ///   (the later of the two applies, ISO 32000-2:2020, 7.2.2).
+    /// - A structure element whose type PDF 1.7 also has is written as that
+    ///   type, in the default (PDF 1.7) namespace, so its meaning is the same to
+    ///   both kinds of reader; except the root `Document`, which is the same in
+    ///   both and is in the PDF 2.0 namespace, as PDF/UA-2 requires (8.2.5.2).
+    /// - An `FENote` is written as a PDF 1.7 `Note`, in an explicit PDF 1.7
+    ///   namespace whose `/RoleMapNS` maps `Note` to the PDF 2.0 `FENote`
+    ///   (which PDF/UA-2 accepts in place of an `FENote`, 8.2.5.14).
+    /// - The other types only PDF 2.0 has (`Title`, `Strong`, `Em`, a heading
+    ///   below level 6) are written as PDF 2.0 types, and krilla's custom ones
+    ///   in its own namespace, as without this setting; the structure tree
+    ///   root's `/RoleMap` also maps each to its PDF 1.7 equivalent for readers
+    ///   that don't know namespaces.
+    pub pdf17_compatible: bool,
     /// Whether a tagged document before PDF 2.0 also writes structure destinations:
     /// each [`StructureDestination`] as a `GoTo` action with `/SD` beside its page
     /// destination `/D`, as in PDF 2.0. `/SD` is a PDF 2.0 key: a reader that
@@ -218,6 +236,7 @@ impl Default for SerializeSettings {
             enable_tagging: true,
             render_svg_glyph_fn: |_, _, _, _, _| None,
             custom_xmp: None,
+            pdf17_compatible: false,
             structure_destinations_before_pdf20: false,
         }
     }
@@ -374,6 +393,7 @@ impl SerializeContext {
         let pdf2_ns = Pdf2Namespaces {
             ssn_ref: cur_ref.bump(),
             krilla_ref: cur_ref.bump(),
+            ssn17_ref: None,
         };
 
         let chunk_settings = Settings {
@@ -411,6 +431,26 @@ impl SerializeContext {
         let ref_ = self.new_ref();
         self.tag_id_refs.insert(id.clone(), ref_);
         ref_
+    }
+
+    /// Whether structure elements are written with their PDF 1.7 types where they
+    /// have one: a PDF 2.0 document with [`SerializeSettings::pdf17_compatible`].
+    pub(crate) fn writes_pdf17_types(&self) -> bool {
+        self.serialize_settings.pdf17_compatible
+            && self.serialize_settings.pdf_version() >= PdfVersion::Pdf20
+    }
+
+    /// The explicit PDF 1.7 namespace that maps `Note` to `FENote` (allocated on
+    /// first use).
+    pub(crate) fn ssn17_ref(&mut self) -> Ref {
+        match self.pdf2_ns.ssn17_ref {
+            Some(r) => r,
+            None => {
+                let r = self.new_ref();
+                self.pdf2_ns.ssn17_ref = Some(r);
+                r
+            }
+        }
     }
 
     /// Whether structure destinations are written: a tagged PDF 2.0 document, or an
@@ -1065,7 +1105,11 @@ impl SerializeContext {
 
             let mut sub_chunks = vec![];
 
-            if self.serialize_settings.pdf_version() < PdfVersion::Pdf20 {
+            // The classic role map: for PDF 1.7, and for PDF 2.0 kept readable to
+            // PDF 1.7 readers, which see the PDF 2.0-only types through it.
+            if self.serialize_settings.pdf_version() < PdfVersion::Pdf20
+                || self.writes_pdf17_types()
+            {
                 let mut role_map = tree.role_map();
                 // Custom structure elements.
                 role_map.insert(Name(b"Datetime"), StructRole::Span);
@@ -1084,8 +1128,26 @@ impl SerializeContext {
                 for (name, role) in self.global_objects.custom_roles.iter() {
                     role_map.insert(Name(name.as_bytes()), *role);
                 }
-            } else {
+            }
+            if self.serialize_settings.pdf_version() >= PdfVersion::Pdf20 {
                 let mut namespaces = tree.namespaces();
+
+                // An explicit PDF 1.7 namespace: an `FENote` written as a `Note`
+                // (`SerializeSettings::pdf17_compatible`) is in it, and it maps
+                // `Note` to `FENote`.
+                if let Some(ssn17_ref) = self.pdf2_ns.ssn17_ref {
+                    namespaces.item(ssn17_ref);
+                    let mut ns_chunk = self.new_chunk();
+                    let mut ns = ns_chunk.namespace(ssn17_ref);
+                    ns.ns(TextStr("http://iso.org/pdf/ssn"));
+                    ns.role_map_ns().to_pdf_2_0(
+                        Name(b"Note"),
+                        StructRole2::FENote,
+                        self.pdf2_ns.ssn_ref,
+                    );
+                    ns.finish();
+                    sub_chunks.push(ns_chunk);
+                }
 
                 // PDF 2.0 standard structure namespace
                 namespaces.item(self.pdf2_ns.ssn_ref);
@@ -1287,6 +1349,10 @@ pub(crate) struct Pdf2Namespaces {
     pub(crate) ssn_ref: Ref,
     /// The ref of the custom krilla namespace used for role mapping.
     pub(crate) krilla_ref: Ref,
+    /// The ref of an explicit PDF 1.7 standard structure namespace, whose role map
+    /// maps `Note` to `FENote`: allocated when the first `FENote` is written as a
+    /// `Note` ([`SerializeSettings::pdf17_compatible`]).
+    pub(crate) ssn17_ref: Option<Ref>,
 }
 
 #[derive(Default)]

@@ -132,6 +132,13 @@ impl ChunkContainer {
         let capacity = (chunks_byte_len as f32 * 1.1 + 200.0) as usize;
         let mut pdf = sc.new_pdf_with_capacity(capacity);
         sc.serialize_settings().pdf_version().set_version(&mut pdf);
+        // PDF 2.0 kept readable to PDF 1.7 readers: a 1.7 header, the version in
+        // the catalog (`SerializeSettings::pdf17_compatible`)
+        let version_in_catalog = sc.serialize_settings().pdf17_compatible
+            && sc.serialize_settings().pdf_version() == PdfVersion::Pdf20;
+        if version_in_catalog {
+            pdf.set_version(1, 7);
+        }
 
         if sc.serialize_settings().ascii_compatible
             && !sc
@@ -210,6 +217,9 @@ impl ChunkContainer {
             .as_ref()
             .expect("page tree should exist");
         catalog.pages(remapper[&page_tree.0]);
+        if version_in_catalog {
+            catalog.version(2, 0);
+        }
 
         if let Some(meta_ref) = meta_ref {
             catalog.metadata(meta_ref);
