@@ -916,6 +916,7 @@ pub fn settings_1() -> SerializeSettings {
         configuration: Configuration::default(),
         render_svg_glyph_fn: render_svg_glyph,
         custom_xmp: None,
+        structure_destinations_before_pdf20: false,
     }
 }
 
@@ -1124,6 +1125,14 @@ pub fn settings_25() -> SerializeSettings {
             .with_version(PdfVersion::Pdf20)
             .finish()
             .unwrap(),
+        ..settings_1()
+    }
+}
+
+/// PDF 1.7, tagged, writing structure destinations as PDF 2.0 does.
+pub fn settings_35() -> SerializeSettings {
+    SerializeSettings {
+        structure_destinations_before_pdf20: true,
         ..settings_1()
     }
 }

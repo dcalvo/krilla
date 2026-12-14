@@ -22,7 +22,7 @@ use pdf_writer::writers::OutlineItem;
 use pdf_writer::{Chunk, Finish, Name, Ref, TextStr};
 
 use crate::chunk_container::ChunkContainer;
-use crate::interactive::destination::XyzDestination;
+use crate::interactive::destination::Destination;
 use crate::serialize::SerializeContext;
 
 /// An outline.
@@ -139,7 +139,7 @@ pub struct OutlineNode {
     /// The text of the outline entry.
     text: String,
     /// The destination of the outline entry.
-    destination: XyzDestination,
+    destination: Destination,
     /// Whether this node is initially open (children shown expanded).
     open: bool,
 }
@@ -149,12 +149,16 @@ impl OutlineNode {
     ///
     /// `text` is the string that should be displayed in the outline tree, and
     /// `destination` is the destination that should be jumped to when clicking on
-    /// the outline entry.
-    pub fn new(text: String, destination: XyzDestination) -> Self {
+    /// the outline entry. A [`StructureDestination`] is written as a `GoTo` action
+    /// (see there), and in any tagged document its element is also the entry's `/SE`
+    /// (the structure element it refers to, PDF 1.3).
+    ///
+    /// [`StructureDestination`]: crate::destination::StructureDestination
+    pub fn new(text: String, destination: impl Into<Destination>) -> Self {
         Self {
             children: vec![],
             text,
-            destination,
+            destination: destination.into(),
             open: false,
         }
     }
@@ -203,8 +207,33 @@ impl OutlineNode {
 
         outline_entry.title(TextStr(&self.text));
 
-        let dest_ref = sc.register_xyz_destination(self.destination.clone());
-        outline_entry.pair(Name(b"Dest"), dest_ref);
+        // a structure destination's `/SD` needs a `GoTo` action to carry it
+        if self.destination.needs_goto(sc) {
+            let mut action = outline_entry
+                .insert(Name(b"A"))
+                .start::<pdf_writer::writers::Action>();
+            action.action_type(pdf_writer::types::ActionType::GoTo);
+            // An outline's destinations are never named ones, which are the only ones whose
+            // serialization can fail.
+            self.destination
+                .serialize_goto(sc, &mut action)
+                .expect("a structure destination always serializes");
+        } else {
+            // A named destination can fail to register (a duplicate name); the outline keeps
+            // the name regardless, as `Document::register_named_destination` reports that.
+            let _ = self
+                .destination
+                .serialize(sc, outline_entry.insert(Name(b"Dest")));
+        }
+
+        // The element it leads to, as /SE (PDF 1.3+): a structure destination's element, in a
+        // tagged document, also before PDF 2.0 where /SD isn't written.
+        if let Some(id) = self.destination.structure_element() {
+            if sc.serialize_settings().enable_tagging {
+                let elem_ref = sc.tag_id_ref(id);
+                outline_entry.pair(Name(b"SE"), elem_ref);
+            }
+        }
 
         outline_entry.finish();
 

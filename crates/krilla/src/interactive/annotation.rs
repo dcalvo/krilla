@@ -292,6 +292,12 @@ impl LinkAnnotation {
         }
 
         match &self.target {
+            // a structure destination's `/SD` needs a `GoTo` action to carry it
+            Target::Destination(destination) if destination.needs_goto(sc) => {
+                let mut action = annotation.action();
+                action.action_type(pdf_writer::types::ActionType::GoTo);
+                destination.serialize_goto(sc, &mut action)?
+            }
             Target::Destination(destination) => {
                 destination.serialize(sc, annotation.insert(Name(b"Dest")))?
             }

@@ -7,7 +7,7 @@
 //! should be opened, when activating the action.
 
 use pdf_writer::types::{ActionType, FormActionFlags};
-use pdf_writer::{Finish, Name, Str, TextStr};
+use pdf_writer::{Finish, Str, TextStr};
 
 use crate::configure::ValidationError;
 use crate::error::KrillaResult;
@@ -43,8 +43,8 @@ impl Action {
                 Ok(())
             }
             Action::Goto(dest) => {
-                let dest_entry = action.action_type(ActionType::GoTo).insert(Name(b"D"));
-                dest.serialize(sc, dest_entry)
+                action.action_type(ActionType::GoTo);
+                dest.serialize_goto(sc, &mut action)
             }
             Action::ResetForm(reset_form) => {
                 reset_form.serialize(action);

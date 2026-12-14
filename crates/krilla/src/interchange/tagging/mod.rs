@@ -854,7 +854,12 @@ impl TagGroup {
         note_id: &mut u32,
         struct_elems: &mut Chunk,
     ) -> KrillaResult<Reference> {
-        let elem_ref = sc.new_ref();
+        // An element with an id takes the ref a structure destination or a `/Ref` pointing at
+        // it may already have reserved.
+        let elem_ref = match self.tag.as_any().id() {
+            Some(id) => sc.tag_id_ref(id),
+            None => sc.new_ref(),
+        };
         let mut children_refs = vec![];
 
         for child in &self.children {
