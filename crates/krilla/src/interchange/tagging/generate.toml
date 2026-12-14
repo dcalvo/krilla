@@ -247,6 +247,25 @@ optional = [
   "Layout::TextDecorationThickness",
   "Layout::TextDecorationType",
 ]
+# A footnote or endnote (PDF 2.0), with the kind of note it is. Written as a
+# `Note` before PDF 2.0, where it has no `NoteType`.
+#
+# **Best practice**: The content that cites the note should refer to it with
+# `refs`, and the note should refer back to every citation the same way. It may
+# have a label as a child.
+[Tag.FENote]
+required = ["Note::NoteType"]
+optional = [
+  "Layout::SpaceBefore",
+  "Layout::SpaceAfter",
+  "Layout::StartIndent",
+  "Layout::EndIndent",
+  "Layout::LineHeight",
+  "Layout::BaselineShift",
+  "Layout::TextDecorationColor",
+  "Layout::TextDecorationThickness",
+  "Layout::TextDecorationType",
+]
 # A reference to elsewhere in the document.
 #
 # **Best practice**: The first child of a tag group with this tag should be a link annotation
@@ -381,6 +400,16 @@ Expanded = { type = "String", global = true, accessor = "AsRef<str>" }
 # some curves that artistically represent some word. This should be the exact
 # replacement text of the word.
 ActualText = { type = "String", global = true, accessor = "AsRef<str>" }
+# The structure elements this one refers to, by their ids (PDF 2.0): the
+# heading a table of contents entry names, the note some content cites and the
+# citations of a note. Not written before PDF 2.0.
+Refs = { name = "refs", type = "SmallVec<[TagId; 1]>", global = true, accessor = "Custom" }
+# Files associated with this element (`/AF`, PDF 2.0 or PDF/A-3): another
+# representation of its content or more about it, such as a formula's MathML.
+# Each is written as an embedded file's file specification, which is not listed
+# among the document's attachments. Not written where associated files aren't
+# supported.
+AssociatedFiles = { name = "associated_files", type = "SmallVec<[EmbeddedFile; 1]>", global = true, accessor = "Custom" }
 # The title, characterizing a specific tag such as `"Chapter 1"`.
 Title = { type = "String", accessor = "AsRef<str>" }
 
@@ -390,6 +419,10 @@ HeadingLevel = { name = "level", type = "NonZeroU16", accessor = "Copy" }
 [Attr.List]
 # The list numbering.
 Numbering = { type = "ListNumbering", accessor = "Copy" }
+
+[Attr.Note]
+# The kind of note: a footnote, an endnote, or neither.
+NoteType = { type = "NoteType", accessor = "Copy" }
 
 [Attr.Table]
 # The table summary.

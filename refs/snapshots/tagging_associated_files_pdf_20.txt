@@ -1,0 +1,298 @@
+%PDF-2.0
+%AAAA
+
+1 0 obj
+<<
+  /Type /Pages
+  /Count 1
+  /Kids [12 0 R]
+>>
+endobj
+
+2 0 obj
+<<
+  /Type /StructTreeRoot
+  /Namespaces [3 0 R 4 0 R]
+  /K [7 0 R]
+  /ParentTree <<
+    /Nums [0 5 0 R]
+  >>
+  /ParentTreeNextKey 1
+>>
+endobj
+
+3 0 obj
+<<
+  /Type /Namespace
+  /NS (http://iso.org/pdf2/ssn)
+>>
+endobj
+
+4 0 obj
+<<
+  /Type /Namespace
+  /NS (https://github.com/LaurenzV/krilla)
+  /RoleMapNS <<
+    /Datetime [/Span 3 0 R]
+    /Terms [/Part 3 0 R]
+  >>
+>>
+endobj
+
+5 0 obj
+[6 0 R]
+endobj
+
+6 0 obj
+<<
+  /Type /StructElem
+  /S /Formula
+  /NS 3 0 R
+  /P 7 0 R
+  /Alt (x squared)
+  /AF [13 0 R]
+  /K [0]
+  /Pg 12 0 R
+>>
+endobj
+
+7 0 obj
+<<
+  /Type /StructElem
+  /S /Document
+  /NS 3 0 R
+  /P 2 0 R
+  /K [6 0 R]
+>>
+endobj
+
+8 0 obj
+<<
+  /Font <<
+    /f0 9 0 R
+  >>
+>>
+endobj
+
+9 0 obj
+<<
+  /Type /Font
+  /Subtype /Type0
+  /BaseFont /BTMYWU+NotoSans-Regular
+  /Encoding /Identity-H
+  /DescendantFonts [10 0 R]
+  /ToUnicode 14 0 R
+>>
+endobj
+
+10 0 obj
+<<
+  /Type /Font
+  /Subtype /CIDFontType2
+  /BaseFont /BTMYWU+NotoSans-Regular
+  /CIDSystemInfo <<
+    /Registry (Adobe)
+    /Ordering (Identity)
+    /Supplement 0
+  >>
+  /FontDescriptor 11 0 R
+  /DW 0
+  /CIDToGIDMap /Identity
+  /W [0 0 600 1 1 529 2 2 350]
+>>
+endobj
+
+11 0 obj
+<<
+  /Type /FontDescriptor
+  /FontName /BTMYWU+NotoSans-Regular
+  /Flags 4
+  /FontBBox [18 0 510.99997 853]
+  /ItalicAngle 0
+  /Ascent 1069
+  /Descent -293
+  /CapHeight 714
+  /StemV 95.4
+  /FontFile2 15 0 R
+>>
+endobj
+
+12 0 obj
+<<
+  /Type /Page
+  /Resources 8 0 R
+  /MediaBox [0 0 595 842]
+  /StructParents 0
+  /Parent 1 0 R
+  /Contents 16 0 R
+>>
+endobj
+
+13 0 obj
+<<
+  /Type /Filespec
+  /F (formula-1.mml)
+  /UF (formula-1.mml)
+  /EF <<
+    /F 17 0 R
+    /UF 17 0 R
+  >>
+  /AFRelationship /Supplement
+  /Desc (MathML of the formula)
+>>
+endobj
+
+14 0 obj
+<<
+  /Length 633
+  /Type /CMap
+  /WMode 0
+>>
+stream
+%!PS-Adobe-3.0 Resource-CMap
+%%DocumentNeededResources: procset CIDInit
+%%IncludeResource: procset CIDInit
+%%BeginResource: CMap Custom
+%%Title: (Custom Adobe Identity 0)
+%%Version: 1
+%%EndComments
+/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CIDSystemInfo 3 dict dup begin
+    /Registry (Adobe) def
+    /Ordering (Identity) def
+    /Supplement 0 def
+end def
+/CMapName /Custom def
+/CMapVersion 1 def
+/CMapType 0 def
+/WMode 0 def
+1 begincodespacerange
+<0000> <FFFF>
+endcodespacerange
+2 beginbfchar
+<0001> <0078>
+<0002> <00B2>
+endbfchar
+endcmap
+CMapName currentdict /CMap defineresource pop
+end
+end
+%%EndResource
+%%EOF
+endstream
+endobj
+
+15 0 obj
+<<
+  /Length 1813
+  /Filter [/ASCIIHexDecode /FlateDecode]
+>>
+stream
+789C8D544D685359183DF7BD34CFDA8E9DD68ED60E535E9BD18CCE34CD8F4986B138E3
+E82842B438D61F102ACFE4991493BC605EAB5541170A2ABA5117822E7421B81245170A
+E24650A80B37D28D226E14DD881B172A4D3DF7E6B5B5B182EFF172CFF9EEF9BEFBDD73
+6F0B01A01E47A0E3C76C7E64F795930F9A18B9C8EF5ACEB6328137FDCF0191224FE418
+68BC597790FC28F9AFB982BBBFEE218E935F256FCC3B690BDDD8437E8B7C4EC1DA5FC2
+127198FC2EB959B40AB675E8C407F267802F5472CA6EF2F28DC780BF91F3E1D25EBB94
+F39F3A46DE4B6E40C300B51FB451766700B1E6CEE6C59DCD9D03E242E5BC88571E69A3
+E389989681400B75135A1B1A80F97A6C6132A6CF0F048DC0933B999327D277EE67CE9C
+4B8B16E11F1DAD7CACBC1D1B63469BB82462FA162C6266673CB9528B2F5F12E8F21BC1
+4422165DF053ABDF3062225A79555EBAB469714747A43DF0CB7FBFFFB37EC59F9BEE8B
+4B895230125C609A0B5B438B3AFE4E4636C637B061482F35F1A8FBE797633B9B7ADF43
+D75FCBF0F3A091F0C655E3672BC373DFD5AD26F5737FD58779BEEECA53A0A16DFCECA7
+A373DFA94A5F3EBAB61D035A335AC400DAC85BE9F336A5D2858F9111569B99E3537C1E
+AED13BE1AB27CE49B5C2D2AF9C87356A0E78584782A759C53E74E19E87EBD08E171EF6
+C3C4470F1B5823DA3D3C07CBD85B15D7E3373159A7012BC5750F37A257BCF5F00FA24B
+5BE6E17958AEA7B01A0E4ADCC95E0C22CBFE5CAE14451811C4B95B89A2C426D651E750
+91874D9682CC0C11AD6224CFF1FFA9FCB26236479B5587F99BA17223B35D7E2636C342
+91B35293C510B32DEAA2D484F926B1826BF5F15D4734993599D35D93F57555B346B155
+755166770EE7CD2FD6F9FEDA83AAAEC5CF65DCE27E6C1494660F630E767FD39F0D6A55
+5967842ECB99F52A33CB9A45FE4A5E447A56E51AE5A17455F6DD4F6631573AEC52F117
+7AF8EE536F889AE9D543ACE750D9436E53DBE3D5758866CF2ED4AC3D5DA1CCD810F72B
+DDEB6776D589B54AEF2AD7E5EE5D56916ED8535EE539A6C98BEA1664181922CEA8B390
+2EE6947633779FE2D8A7562DCEA89C9A51E10F466A4F32C23E23EA0E4E773673DDE993
+1BE637A8CE75977742FBC8651FD5735DCB7BBC496197DE98533E953DA7CAAC2AFF424A
+EA7E875417798E0EA359CEF7B142AAC6DDEFCBC1E4FFA3898BBC9BB33D3ABF1D423386
+8A83E1F0BFD1DB62E2D875DF697C0666DA13DE
+endstream
+endobj
+
+16 0 obj
+<<
+  /Length 117
+>>
+stream
+/Span <<
+  /MCID 0
+>> BDC
+q
+1 0 0 -1 0 842 cm
+0 g
+BT
+0 Tr
+/f0 20 Tf
+1 0 0 -1 0 25 Tm
+[(\000\001\000\002)] TJ
+ET
+Q
+EMC
+endstream
+endobj
+
+17 0 obj
+<<
+  /Length 46
+  /Type /EmbeddedFile
+  /Subtype /application#2Fmathml+xml
+  /Params <<
+    /Size 46
+  >>
+>>
+stream
+<math><msup><mi>x</mi><mn>2</mn></msup></math>
+endstream
+endobj
+
+18 0 obj
+<<
+  /Type /Catalog
+  /Pages 1 0 R
+  /StructTreeRoot 2 0 R
+  /MarkInfo <<
+    /Marked true
+  >>
+>>
+endobj
+
+xref
+0 19
+0000000000 65535 f
+0000000016 00000 n
+0000000081 00000 n
+0000000233 00000 n
+0000000306 00000 n
+0000000464 00000 n
+0000000488 00000 n
+0000000623 00000 n
+0000000716 00000 n
+0000000768 00000 n
+0000000931 00000 n
+0000001209 00000 n
+0000001436 00000 n
+0000001572 00000 n
+0000001761 00000 n
+0000002474 00000 n
+0000004384 00000 n
+0000004556 00000 n
+0000004746 00000 n
+trailer
+<<
+  /Size 19
+  /Root 18 0 R
+  /ID [(AW1xPsdGSHsHarkIwYfyrg==) (AW1xPsdGSHsHarkIwYfyrg==)]
+>>
+startxref
+4862
+%%EOF

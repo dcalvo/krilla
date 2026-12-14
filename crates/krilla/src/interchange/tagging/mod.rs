@@ -622,6 +622,8 @@ impl TagKind {
             Self::Span(_) => write_kind_compat(sc, struct_elem, StructRole2::Span),
             Self::InlineQuote(_) => write_kind_1_7(struct_elem, StructRole::Quote),
             Self::Note(_) => write_kind_1_7(struct_elem, StructRole::Note),
+            // `Note` before PDF 2.0
+            Self::FENote(_) => write_kind_compat(sc, struct_elem, StructRole2::FENote),
             Self::Reference(_) => write_kind_1_7(struct_elem, StructRole::Reference),
             Self::BibEntry(_) => write_kind_1_7(struct_elem, StructRole::BibEntry),
             Self::Code(_) => write_kind_1_7(struct_elem, StructRole::Code),
@@ -690,6 +692,7 @@ impl TagKind {
             Self::Span(_) => PdfVersion::Pdf14,
             Self::InlineQuote(_) => PdfVersion::Pdf14,
             Self::Note(_) => PdfVersion::Pdf14,
+            Self::FENote(_) => PdfVersion::Pdf14,
             Self::Reference(_) => PdfVersion::Pdf14,
             Self::BibEntry(_) => PdfVersion::Pdf14,
             Self::Code(_) => PdfVersion::Pdf14,
@@ -770,6 +773,7 @@ pub enum Node {
 }
 
 impl Node {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn serialize(
         &self,
         sc: &mut SerializeContext,
@@ -778,6 +782,7 @@ impl Node {
         parent: Ref,
         note_id: &mut u32,
         struct_elems: &mut Chunk,
+        chunk_container: &mut ChunkContainer,
     ) -> KrillaResult<Option<Reference>> {
         match self {
             Node::Group(g) => Ok(Some(g.serialize(
@@ -787,6 +792,7 @@ impl Node {
                 parent,
                 note_id,
                 struct_elems,
+                chunk_container,
             )?)),
             Node::Leaf(ci) => match ci.0 {
                 IdentifierInner::Real(rci) => Ok(Some(Reference::ContentIdentifier(rci))),
@@ -845,6 +851,7 @@ impl TagGroup {
         self.children.push(child.into())
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn serialize(
         &self,
         sc: &mut SerializeContext,
@@ -853,6 +860,7 @@ impl TagGroup {
         parent_ref: Ref,
         note_id: &mut u32,
         struct_elems: &mut Chunk,
+        chunk_container: &mut ChunkContainer,
     ) -> KrillaResult<Reference> {
         // An element with an id takes the ref a structure destination or a `/Ref` pointing at
         // it may already have reserved.
@@ -870,6 +878,7 @@ impl TagGroup {
                 elem_ref,
                 note_id,
                 struct_elems,
+                chunk_container,
             )?;
             if let Some(ref_) = serialized {
                 children_refs.push(ref_);
@@ -893,7 +902,10 @@ impl TagGroup {
                     return Err(KrillaError::DuplicateTagId(id.clone(), tag.location));
                 }
             }
-        } else if matches!(self.tag, TagKind::Note(_)) {
+        } else if matches!(self.tag, TagKind::Note(_))
+            || (matches!(self.tag, TagKind::FENote(_)) && pdf_version < PdfVersion::Pdf20)
+        {
+            // A note needs an id in PDF/UA-1 (an `FENote` is written as a `Note` before PDF 2.0).
             // Explicitly don't use `TagId::from_bytes` to disambiguate note IDs
             // from user provided IDs.
             let mut id = TagId(SmallVec::new());
@@ -943,6 +955,22 @@ impl TagGroup {
                     }
                 }
 
+                StructAttr::AssociatedFiles(files) => {
+                    if sc.serialize_settings().supports_associated_files() {
+                        let refs: Vec<Ref> = files
+                            .iter()
+                            .map(|f| sc.register_cacheable(chunk_container, f.clone()))
+                            .collect();
+                        struct_elem.insert(Name(b"AF")).array().items(refs);
+                    }
+                }
+                StructAttr::Refs(ids) => {
+                    if pdf_version >= PdfVersion::Pdf20 {
+                        let refs: Vec<Ref> = ids.iter().map(|id| sc.tag_id_ref(id)).collect();
+                        struct_elem.refs(refs);
+                    }
+                }
+
                 // Not really an attribute
                 StructAttr::HeadingLevel(_) => (),
             }
@@ -963,6 +991,22 @@ impl TagGroup {
             }
         }
         list_attributes.finish();
+
+        // Lazily initialize the note attributes to avoid an empty array.
+        let mut note_attributes = LazyCell::new(|| attributes.push().note());
+        for attr in tag.attrs.iter() {
+            let Attr::Note(attr) = attr else {
+                continue;
+            };
+            match attr {
+                NoteAttr::NoteType(note_type) => {
+                    if pdf_version >= PdfVersion::Pdf20 {
+                        note_attributes.note_type(note_type.to_pdf());
+                    }
+                }
+            }
+        }
+        note_attributes.finish();
 
         // Lazily initialize the table attributes to avoid an empty array.
         let mut table_attributes = LazyCell::new(|| attributes.push().table());
@@ -1173,11 +1217,11 @@ impl TagGroup {
     }
 
     fn validate(&self, id_tree: &BTreeMap<TagId, Ref>) -> KrillaResult<()> {
-        if let Some(headers) = self.tag.headers() {
-            for id in headers.iter() {
-                if !id_tree.contains_key(id) {
-                    return Err(KrillaError::UnknownTagId(id.clone(), self.tag.location()));
-                }
+        let headers = self.tag.headers().unwrap_or_default();
+        let refs = self.tag.refs().unwrap_or_default();
+        for id in headers.iter().chain(refs) {
+            if !id_tree.contains_key(id) {
+                return Err(KrillaError::UnknownTagId(id.clone(), self.tag.location()));
             }
         }
 
@@ -1258,6 +1302,7 @@ impl TagTree {
                 root_ref,
                 &mut note_id,
                 &mut struct_elems,
+                chunk_container,
             )?;
 
             if let Some(ref_) = serialized {

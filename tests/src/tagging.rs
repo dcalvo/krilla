@@ -2,6 +2,7 @@ use std::num::{NonZeroU16, NonZeroU32};
 
 use krilla::action::{Action, LinkAction};
 use krilla::annotation::{LinkAnnotation, Target};
+use krilla::embed::{AssociationKind, EmbeddedFile, MimeType};
 use krilla::error::KrillaError;
 use krilla::geom::{PathBuilder, Point, Rect, Size, Transform};
 use krilla::mask::MaskType;
@@ -15,15 +16,17 @@ use krilla::tagging::{
     Artifact, ArtifactType, BBox, ColumnDimensions, ContentTag, NaiveRgbColor, Node, Sides,
     SpanTag, TagGroup, TagTree,
 };
-use krilla::tagging::{ListNumbering, Placement, TableHeaderScope, Tag, TagId, WritingMode};
+use krilla::tagging::{
+    ListNumbering, NoteType, Placement, TableHeaderScope, Tag, TagId, WritingMode,
+};
 use krilla::text::{Font, GlyphId, GlyphRun, KrillaGlyph, TextDirection};
 use krilla::Document;
 use krilla_macros::snapshot;
 use krilla_svg::{SurfaceExt, SvgSettings};
 
 use crate::{
-    basic_mask, green_fill, load_png_image, loc, rect_to_path, red_stroke, LIBERTINUS_SERIF,
-    NOTO_SANS, SVGS_PATH,
+    basic_mask, green_fill, load_png_image, loc, rect_to_path, red_stroke, settings_25,
+    LIBERTINUS_SERIF, NOTO_SANS, SVGS_PATH,
 };
 
 pub trait SurfaceTaggingExt {
@@ -1017,4 +1020,118 @@ fn tagging_missing_identifier_in_tree() {
     document.set_tag_tree(tag_tree);
 
     let _ = document.finish();
+}
+
+/// A paragraph citing a footnote: the citation (a `Lbl` with id `cite`) refers to the note (an
+/// `FENote` with id `note`), and the note refers back to it.
+fn tagging_fenote_impl(document: &mut Document) {
+    let mut page = document.start_page();
+    let mut surface = page.surface();
+    let text = surface.start_tagged(ContentTag::Span(SpanTag::empty()));
+    surface.fill_text_(25.0, "a sentence");
+    surface.end_tagged();
+    let marker = surface.start_tagged(ContentTag::Span(SpanTag::empty()));
+    surface.fill_text_(50.0, "1");
+    surface.end_tagged();
+    let note_text = surface.start_tagged(ContentTag::Span(SpanTag::empty()));
+    surface.fill_text_(75.0, "1 the note");
+    surface.end_tagged();
+    surface.finish();
+    page.finish();
+
+    let mut cite = TagGroup::new(
+        Tag::Lbl
+            .with_id(Some(TagId::from(*b"cite")))
+            .with_refs(Some([TagId::from(*b"note")])),
+    );
+    cite.push(marker);
+    let mut par = TagGroup::new(Tag::P);
+    par.push(text);
+    par.push(cite);
+    let mut note = TagGroup::new(
+        Tag::FENote(NoteType::Footnote)
+            .with_id(Some(TagId::from(*b"note")))
+            .with_refs(Some([TagId::from(*b"cite")])),
+    );
+    note.push(note_text);
+
+    let mut tag_tree = TagTree::new();
+    tag_tree.push(par);
+    tag_tree.push(note);
+    document.set_tag_tree(tag_tree);
+}
+
+#[snapshot(document, settings_25)]
+fn tagging_fenote_pdf_20(document: &mut Document) {
+    tagging_fenote_impl(document);
+}
+
+/// Before PDF 2.0 the note is a `Note` with no `NoteType`, and there is no `/Ref`.
+#[snapshot(document)]
+fn tagging_fenote_pdf_17(document: &mut Document) {
+    tagging_fenote_impl(document);
+}
+
+#[test]
+fn tagging_refs_unknown_id() {
+    let mut document = Document::new_with(settings_25());
+    let mut page = document.start_page();
+    let mut surface = page.surface();
+    let id = surface.start_tagged(ContentTag::Span(SpanTag::empty()));
+    surface.fill_text_(25.0, "a sentence");
+    surface.end_tagged();
+    surface.finish();
+    page.finish();
+
+    let mut par = TagGroup::new(Tag::P.with_refs(Some([TagId::from(*b"nowhere")])));
+    par.push(id);
+    let mut tag_tree = TagTree::new();
+    tag_tree.push(par);
+    document.set_tag_tree(tag_tree);
+
+    assert_eq!(
+        document.finish(),
+        Err(KrillaError::UnknownTagId(TagId::from(*b"nowhere"), None))
+    );
+}
+
+/// A formula with its MathML as an associated file.
+fn tagging_associated_files_impl(document: &mut Document) {
+    let mut page = document.start_page();
+    let mut surface = page.surface();
+    let id = surface.start_tagged(ContentTag::Span(SpanTag::empty()));
+    surface.fill_text_(25.0, "x²");
+    surface.end_tagged();
+    surface.finish();
+    page.finish();
+
+    let mathml = EmbeddedFile {
+        path: "formula-1.mml".to_string(),
+        mime_type: MimeType::new("application/mathml+xml"),
+        description: Some("MathML of the formula".to_string()),
+        association_kind: AssociationKind::Supplement,
+        data: b"<math><msup><mi>x</mi><mn>2</mn></msup></math>"
+            .to_vec()
+            .into(),
+        modification_date: None,
+        compress: Some(false),
+        location: None,
+    };
+    let mut formula =
+        TagGroup::new(Tag::Formula(Some("x squared".into())).with_associated_files(Some([mathml])));
+    formula.push(id);
+    let mut tag_tree = TagTree::new();
+    tag_tree.push(formula);
+    document.set_tag_tree(tag_tree);
+}
+
+#[snapshot(document, settings_25)]
+fn tagging_associated_files_pdf_20(document: &mut Document) {
+    tagging_associated_files_impl(document);
+}
+
+/// PDF 1.7 has no associated files (outside PDF/A-3): none is written.
+#[snapshot(document)]
+fn tagging_associated_files_pdf_17(document: &mut Document) {
+    tagging_associated_files_impl(document);
 }

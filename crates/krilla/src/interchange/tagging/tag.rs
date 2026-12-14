@@ -3,6 +3,7 @@ use std::num::{NonZeroU16, NonZeroU32};
 
 use smallvec::SmallVec;
 
+use crate::embed::EmbeddedFile;
 use crate::geom::Rect;
 use crate::surface::Location;
 
@@ -489,6 +490,27 @@ impl ListNumbering {
             ListNumbering::UpperRoman => pdf_writer::types::ListNumbering::UpperRoman,
             ListNumbering::LowerAlpha => pdf_writer::types::ListNumbering::LowerAlpha,
             ListNumbering::UpperAlpha => pdf_writer::types::ListNumbering::UpperAlpha,
+        }
+    }
+}
+
+/// The kind of note an `FENote` is (PDF 2.0).
+#[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
+pub enum NoteType {
+    /// A footnote.
+    Footnote,
+    /// An endnote.
+    Endnote,
+    /// Neither a footnote nor an endnote.
+    None,
+}
+
+impl NoteType {
+    pub(crate) fn to_pdf(self) -> pdf_writer::types::NoteType {
+        match self {
+            NoteType::Footnote => pdf_writer::types::NoteType::Footnote,
+            NoteType::Endnote => pdf_writer::types::NoteType::Endnote,
+            NoteType::None => pdf_writer::types::NoteType::None,
         }
     }
 }

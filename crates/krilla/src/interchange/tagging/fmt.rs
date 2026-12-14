@@ -7,8 +7,9 @@ use std::fmt::Display;
 use crate::tagging::{
     Attr, BBox, BlockAlign, BorderStyle, ColumnDimensions, GlyphOrientationVertical, Identifier,
     IdentifierInner, IdentifierType, InlineAlign, LayoutAttr, LineHeight, ListAttr, ListNumbering,
-    NaiveRgbColor, Node, Placement, Sides, StructAttr, TableAttr, TableHeaderScope, TagGroup,
-    TagId, TagKind, TagTree, TextAlign, TextDecorationType, WritingMode,
+    NaiveRgbColor, Node, NoteAttr, NoteType, Placement, Sides, StructAttr, TableAttr,
+    TableHeaderScope, TagGroup, TagId, TagKind, TagTree, TextAlign, TextDecorationType,
+    WritingMode,
 };
 
 /// Helper trait for indented output.
@@ -153,6 +154,7 @@ impl Output for TagKind {
             TagKind::Span(_) => write!(f, "Span"),
             TagKind::InlineQuote(_) => write!(f, "InlineQuote"),
             TagKind::Note(_) => write!(f, "Note"),
+            TagKind::FENote(_) => write!(f, "FENote"),
             TagKind::Reference(_) => write!(f, "Reference"),
             TagKind::BibEntry(_) => write!(f, "BibEntry"),
             TagKind::Code(_) => write!(f, "Code"),
@@ -200,12 +202,29 @@ impl Output for Attr {
                 Expanded(e) => writeln!(f, "/E: {e:?}"),
                 ActualText(actual) => writeln!(f, "/ActualText: {actual:?}"),
                 Title(title) => writeln!(f, "/T: {title:?}"),
+                AssociatedFiles(files) => {
+                    let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+                    writeln!(f, "/AF: {paths:?}")
+                }
+                Refs(refs) => {
+                    write!(f, "/Ref: [")?;
+                    if let Some((first, remainder)) = refs.split_first() {
+                        first.output(f)?;
+                        for id in remainder.iter() {
+                            write!(f, ", {}", id.display())?;
+                        }
+                    }
+                    writeln!(f, "]")
+                }
 
                 // Not a real attribute, is already displayed in tag kind.
                 HeadingLevel(_) => Ok(()),
             },
             Attr::List(list_attr) => match list_attr {
                 Numbering(n) => writeln!(f, "/Numbering: {}", n.display()),
+            },
+            Attr::Note(note_attr) => match note_attr {
+                NoteAttr::NoteType(t) => writeln!(f, "/NoteType: {}", t.display()),
             },
             Attr::Table(table_attr) => match table_attr {
                 Summary(summary) => writeln!(f, "/Summary: {summary:?}"),
@@ -356,6 +375,17 @@ impl Output for ListNumbering {
             ListNumbering::UpperRoman => write!(f, "UpperRoman"),
             ListNumbering::LowerAlpha => write!(f, "LowerAlpha"),
             ListNumbering::UpperAlpha => write!(f, "UpperAlpha"),
+        }
+    }
+}
+
+impl ValueOutput for NoteType {}
+impl Output for NoteType {
+    fn output_indent(&self, f: &mut impl std::fmt::Write, _: Indent) -> std::fmt::Result {
+        match self {
+            NoteType::Footnote => write!(f, "Footnote"),
+            NoteType::Endnote => write!(f, "Endnote"),
+            NoteType::None => write!(f, "None"),
         }
     }
 }

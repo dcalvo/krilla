@@ -84,6 +84,13 @@ pub enum TagKind {
     ///
     /// **Best practice**: It may have a label as a child.
     Note(Tag<kind::Note>),
+    /// A footnote or endnote (PDF 2.0), with the kind of note it is. Written as a
+    /// `Note` before PDF 2.0, where it has no `NoteType`.
+    ///
+    /// **Best practice**: The content that cites the note should refer to it with
+    /// `refs`, and the note should refer back to every citation the same way. It may
+    /// have a label as a child.
+    FENote(Tag<kind::FENote>),
     /// A reference to elsewhere in the document.
     ///
     /// **Best practice**: The first child of a tag group with this tag should be a link annotation
@@ -165,6 +172,7 @@ impl TagKind {
             Self::Span(tag) => tag.as_any(),
             Self::InlineQuote(tag) => tag.as_any(),
             Self::Note(tag) => tag.as_any(),
+            Self::FENote(tag) => tag.as_any(),
             Self::Reference(tag) => tag.as_any(),
             Self::BibEntry(tag) => tag.as_any(),
             Self::Code(tag) => tag.as_any(),
@@ -212,6 +220,7 @@ impl TagKind {
             Self::Span(tag) => tag.as_any_mut(),
             Self::InlineQuote(tag) => tag.as_any_mut(),
             Self::Note(tag) => tag.as_any_mut(),
+            Self::FENote(tag) => tag.as_any_mut(),
             Self::Reference(tag) => tag.as_any_mut(),
             Self::BibEntry(tag) => tag.as_any_mut(),
             Self::Code(tag) => tag.as_any_mut(),
@@ -322,6 +331,56 @@ impl TagKind {
         self
     }
 
+    /// The structure elements this one refers to, by their ids (PDF 2.0): the
+    /// heading a table of contents entry names, the note some content cites and the
+    /// citations of a note. Not written before PDF 2.0.
+    pub fn refs(&self) -> Option<&[TagId]> {
+        self.as_any().refs()
+    }
+
+    /// Set the structure elements this one refers to, by their ids (PDF 2.0): the
+    /// heading a table of contents entry names, the note some content cites and the
+    /// citations of a note. Not written before PDF 2.0.
+    pub fn set_refs(&mut self, refs: Option<impl IntoIterator<Item = TagId>>) {
+        self.as_any_mut().set_refs(refs);
+    }
+
+    /// Set the structure elements this one refers to, by their ids (PDF 2.0): the
+    /// heading a table of contents entry names, the note some content cites and the
+    /// citations of a note. Not written before PDF 2.0.
+    pub fn with_refs(mut self, refs: Option<impl IntoIterator<Item = TagId>>) -> Self {
+        self.set_refs(refs);
+        self
+    }
+
+    /// Files associated with this element (`/AF`, PDF 2.0 or PDF/A-3): another
+    /// representation of its content or more about it, such as a formula's MathML.
+    /// Each is written as an embedded file's file specification, which is not listed
+    /// among the document's attachments. Not written where associated files aren't
+    /// supported.
+    pub fn associated_files(&self) -> Option<&[EmbeddedFile]> {
+        self.as_any().associated_files()
+    }
+
+    /// Set files associated with this element (`/AF`, PDF 2.0 or PDF/A-3): another
+    /// representation of its content or more about it, such as a formula's MathML.
+    /// Each is written as an embedded file's file specification, which is not listed
+    /// among the document's attachments. Not written where associated files aren't
+    /// supported.
+    pub fn set_associated_files(&mut self, associated_files: Option<impl IntoIterator<Item = EmbeddedFile>>) {
+        self.as_any_mut().set_associated_files(associated_files);
+    }
+
+    /// Set files associated with this element (`/AF`, PDF 2.0 or PDF/A-3): another
+    /// representation of its content or more about it, such as a formula's MathML.
+    /// Each is written as an embedded file's file specification, which is not listed
+    /// among the document's attachments. Not written where associated files aren't
+    /// supported.
+    pub fn with_associated_files(mut self, associated_files: Option<impl IntoIterator<Item = EmbeddedFile>>) -> Self {
+        self.set_associated_files(associated_files);
+        self
+    }
+
     /// The title, characterizing a specific tag such as `"Chapter 1"`.
     pub fn title(&self) -> Option<&str> {
         self.as_any().title()
@@ -335,6 +394,11 @@ impl TagKind {
     /// The list numbering.
     pub fn numbering(&self) -> Option<ListNumbering> {
         self.as_any().numbering()
+    }
+
+    /// The kind of note: a footnote, an endnote, or neither.
+    pub fn note_type(&self) -> Option<NoteType> {
+        self.as_any().note_type()
     }
 
     /// The table summary.
@@ -712,6 +776,23 @@ impl AnyTag {
     }
 
     #[inline(always)]
+    fn get_note(&self, ordinal: usize) -> Option<&NoteAttr> {
+        self.attrs.get(ordinal).map(Attr::unwrap_note)
+    }
+
+    #[allow(unused)]
+    #[inline(always)]
+    fn set_note(&mut self, attr: NoteAttr) {
+        self.attrs.set(Attr::Note(attr));
+    }
+
+    #[allow(unused)]
+    #[inline(always)]
+    fn set_or_remove_note(&mut self, ordinal: usize, attr: Option<NoteAttr>) {
+        self.attrs.set_or_remove(ordinal, attr.map(Attr::Note));
+    }
+
+    #[inline(always)]
     fn get_table(&self, ordinal: usize) -> Option<&TableAttr> {
         self.attrs.get(ordinal).map(Attr::unwrap_table)
     }
@@ -838,6 +919,56 @@ impl AnyTag {
         self
     }
 
+    /// The structure elements this one refers to, by their ids (PDF 2.0): the
+    /// heading a table of contents entry names, the note some content cites and the
+    /// citations of a note. Not written before PDF 2.0.
+    pub fn refs(&self) -> Option<&[TagId]> {
+        self.get_struct(StructAttr::REFS).map(StructAttr::unwrap_refs)
+    }
+
+    /// Set the structure elements this one refers to, by their ids (PDF 2.0): the
+    /// heading a table of contents entry names, the note some content cites and the
+    /// citations of a note. Not written before PDF 2.0.
+    pub fn set_refs(&mut self, refs: Option<impl IntoIterator<Item = TagId>>) {
+        self.set_or_remove_struct(StructAttr::REFS, refs.map(|ids| ids.into_iter().collect()).map(StructAttr::Refs));
+    }
+
+    /// Set the structure elements this one refers to, by their ids (PDF 2.0): the
+    /// heading a table of contents entry names, the note some content cites and the
+    /// citations of a note. Not written before PDF 2.0.
+    pub fn with_refs(mut self, refs: Option<impl IntoIterator<Item = TagId>>) -> Self {
+        self.set_refs(refs);
+        self
+    }
+
+    /// Files associated with this element (`/AF`, PDF 2.0 or PDF/A-3): another
+    /// representation of its content or more about it, such as a formula's MathML.
+    /// Each is written as an embedded file's file specification, which is not listed
+    /// among the document's attachments. Not written where associated files aren't
+    /// supported.
+    pub fn associated_files(&self) -> Option<&[EmbeddedFile]> {
+        self.get_struct(StructAttr::ASSOCIATED_FILES).map(StructAttr::unwrap_associated_files)
+    }
+
+    /// Set files associated with this element (`/AF`, PDF 2.0 or PDF/A-3): another
+    /// representation of its content or more about it, such as a formula's MathML.
+    /// Each is written as an embedded file's file specification, which is not listed
+    /// among the document's attachments. Not written where associated files aren't
+    /// supported.
+    pub fn set_associated_files(&mut self, associated_files: Option<impl IntoIterator<Item = EmbeddedFile>>) {
+        self.set_or_remove_struct(StructAttr::ASSOCIATED_FILES, associated_files.map(|files| files.into_iter().collect()).map(StructAttr::AssociatedFiles));
+    }
+
+    /// Set files associated with this element (`/AF`, PDF 2.0 or PDF/A-3): another
+    /// representation of its content or more about it, such as a formula's MathML.
+    /// Each is written as an embedded file's file specification, which is not listed
+    /// among the document's attachments. Not written where associated files aren't
+    /// supported.
+    pub fn with_associated_files(mut self, associated_files: Option<impl IntoIterator<Item = EmbeddedFile>>) -> Self {
+        self.set_associated_files(associated_files);
+        self
+    }
+
     /// The title, characterizing a specific tag such as `"Chapter 1"`.
     pub fn title(&self) -> Option<&str> {
         self.get_struct(StructAttr::TITLE).map(StructAttr::unwrap_title)
@@ -851,6 +982,11 @@ impl AnyTag {
     /// The list numbering.
     pub fn numbering(&self) -> Option<ListNumbering> {
         self.get_list(ListAttr::NUMBERING).map(ListAttr::unwrap_numbering)
+    }
+
+    /// The kind of note: a footnote, an endnote, or neither.
+    pub fn note_type(&self) -> Option<NoteType> {
+        self.get_note(NoteAttr::NOTE_TYPE).map(NoteAttr::unwrap_note_type)
     }
 
     /// The table summary.
@@ -1285,6 +1421,56 @@ impl<T> Tag<T> {
         self
     }
 
+    /// The structure elements this one refers to, by their ids (PDF 2.0): the
+    /// heading a table of contents entry names, the note some content cites and the
+    /// citations of a note. Not written before PDF 2.0.
+    pub fn refs(&self) -> Option<&[TagId]> {
+        self.inner.get_struct(StructAttr::REFS).map(StructAttr::unwrap_refs)
+    }
+
+    /// Set the structure elements this one refers to, by their ids (PDF 2.0): the
+    /// heading a table of contents entry names, the note some content cites and the
+    /// citations of a note. Not written before PDF 2.0.
+    pub fn set_refs(&mut self, refs: Option<impl IntoIterator<Item = TagId>>) {
+        self.inner.set_or_remove_struct(StructAttr::REFS, refs.map(|ids| ids.into_iter().collect()).map(StructAttr::Refs));
+    }
+
+    /// Set the structure elements this one refers to, by their ids (PDF 2.0): the
+    /// heading a table of contents entry names, the note some content cites and the
+    /// citations of a note. Not written before PDF 2.0.
+    pub fn with_refs(mut self, refs: Option<impl IntoIterator<Item = TagId>>) -> Self {
+        self.set_refs(refs);
+        self
+    }
+
+    /// Files associated with this element (`/AF`, PDF 2.0 or PDF/A-3): another
+    /// representation of its content or more about it, such as a formula's MathML.
+    /// Each is written as an embedded file's file specification, which is not listed
+    /// among the document's attachments. Not written where associated files aren't
+    /// supported.
+    pub fn associated_files(&self) -> Option<&[EmbeddedFile]> {
+        self.inner.get_struct(StructAttr::ASSOCIATED_FILES).map(StructAttr::unwrap_associated_files)
+    }
+
+    /// Set files associated with this element (`/AF`, PDF 2.0 or PDF/A-3): another
+    /// representation of its content or more about it, such as a formula's MathML.
+    /// Each is written as an embedded file's file specification, which is not listed
+    /// among the document's attachments. Not written where associated files aren't
+    /// supported.
+    pub fn set_associated_files(&mut self, associated_files: Option<impl IntoIterator<Item = EmbeddedFile>>) {
+        self.inner.set_or_remove_struct(StructAttr::ASSOCIATED_FILES, associated_files.map(|files| files.into_iter().collect()).map(StructAttr::AssociatedFiles));
+    }
+
+    /// Set files associated with this element (`/AF`, PDF 2.0 or PDF/A-3): another
+    /// representation of its content or more about it, such as a formula's MathML.
+    /// Each is written as an embedded file's file specification, which is not listed
+    /// among the document's attachments. Not written where associated files aren't
+    /// supported.
+    pub fn with_associated_files(mut self, associated_files: Option<impl IntoIterator<Item = EmbeddedFile>>) -> Self {
+        self.set_associated_files(associated_files);
+        self
+    }
+
     /// The placement.
     pub fn placement(&self) -> Option<Placement> {
         self.inner.get_layout(LayoutAttr::PLACEMENT).map(LayoutAttr::unwrap_placement)
@@ -1638,6 +1824,15 @@ pub mod kind {
     /// **Best practice**: It may have a label as a child.
     #[derive(Clone, Debug, PartialEq)]
     pub struct Note;
+
+    /// A footnote or endnote (PDF 2.0), with the kind of note it is. Written as a
+    /// `Note` before PDF 2.0, where it has no `NoteType`.
+    ///
+    /// **Best practice**: The content that cites the note should refer to it with
+    /// `refs`, and the note should refer back to every citation the same way. It may
+    /// have a label as a child.
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct FENote;
 
     /// A reference to elsewhere in the document.
     ///
@@ -3516,6 +3711,106 @@ impl Tag<kind::Note> {
     }
 }
 
+impl From<Tag<kind::FENote>> for TagKind {
+    fn from(value: Tag<kind::FENote>) -> Self {
+        Self::FENote(value)
+    }
+}
+impl Tag<kind::FENote> {
+    /// A footnote or endnote (PDF 2.0), with the kind of note it is. Written as a
+    /// `Note` before PDF 2.0, where it has no `NoteType`.
+    ///
+    /// **Best practice**: The content that cites the note should refer to it with
+    /// `refs`, and the note should refer back to every citation the same way. It may
+    /// have a label as a child.
+    #[allow(non_snake_case)]
+    pub fn FENote(note_type: NoteType) -> Tag<kind::FENote> {
+        let mut tag = Tag::new();
+        tag.set_note_type(note_type);
+        tag
+    }
+
+    /// The kind of note: a footnote, an endnote, or neither.
+    pub fn note_type(&self) -> NoteType {
+        self.inner.get_note(NoteAttr::NOTE_TYPE).unwrap().unwrap_note_type()
+    }
+
+    /// Set the kind of note: a footnote, an endnote, or neither.
+    pub fn set_note_type(&mut self, note_type: NoteType) {
+        self.inner.set_note(NoteAttr::NoteType(note_type));
+    }
+
+    /// Set the kind of note: a footnote, an endnote, or neither.
+    pub fn with_note_type(mut self, note_type: NoteType) -> Self {
+        self.set_note_type(note_type);
+        self
+    }
+
+    /// The spacing before the block-level element.
+    pub fn space_before(&self) -> Option<f32> {
+        self.inner.get_layout(LayoutAttr::SPACE_BEFORE).map(LayoutAttr::unwrap_space_before)
+    }
+
+    /// Set the spacing before the block-level element.
+    pub fn set_space_before(&mut self, space_before: Option<f32>) {
+        self.inner.set_or_remove_layout(LayoutAttr::SPACE_BEFORE, space_before.map(LayoutAttr::SpaceBefore));
+    }
+
+    /// Set the spacing before the block-level element.
+    pub fn with_space_before(mut self, space_before: Option<f32>) -> Self {
+        self.set_space_before(space_before);
+        self
+    }
+
+    /// The spacing after the block-level element.
+    pub fn space_after(&self) -> Option<f32> {
+        self.inner.get_layout(LayoutAttr::SPACE_AFTER).map(LayoutAttr::unwrap_space_after)
+    }
+
+    /// Set the spacing after the block-level element.
+    pub fn set_space_after(&mut self, space_after: Option<f32>) {
+        self.inner.set_or_remove_layout(LayoutAttr::SPACE_AFTER, space_after.map(LayoutAttr::SpaceAfter));
+    }
+
+    /// Set the spacing after the block-level element.
+    pub fn with_space_after(mut self, space_after: Option<f32>) -> Self {
+        self.set_space_after(space_after);
+        self
+    }
+
+    /// The spacing between the start inline edge of the element and the parent.
+    pub fn start_indent(&self) -> Option<f32> {
+        self.inner.get_layout(LayoutAttr::START_INDENT).map(LayoutAttr::unwrap_start_indent)
+    }
+
+    /// Set the spacing between the start inline edge of the element and the parent.
+    pub fn set_start_indent(&mut self, start_indent: Option<f32>) {
+        self.inner.set_or_remove_layout(LayoutAttr::START_INDENT, start_indent.map(LayoutAttr::StartIndent));
+    }
+
+    /// Set the spacing between the start inline edge of the element and the parent.
+    pub fn with_start_indent(mut self, start_indent: Option<f32>) -> Self {
+        self.set_start_indent(start_indent);
+        self
+    }
+
+    /// The spacing between the end inline edge of the element and the parent.
+    pub fn end_indent(&self) -> Option<f32> {
+        self.inner.get_layout(LayoutAttr::END_INDENT).map(LayoutAttr::unwrap_end_indent)
+    }
+
+    /// Set the spacing between the end inline edge of the element and the parent.
+    pub fn set_end_indent(&mut self, end_indent: Option<f32>) {
+        self.inner.set_or_remove_layout(LayoutAttr::END_INDENT, end_indent.map(LayoutAttr::EndIndent));
+    }
+
+    /// Set the spacing between the end inline edge of the element and the parent.
+    pub fn with_end_indent(mut self, end_indent: Option<f32>) -> Self {
+        self.set_end_indent(end_indent);
+        self
+    }
+}
+
 impl From<Tag<kind::Reference>> for TagKind {
     fn from(value: Tag<kind::Reference>) -> Self {
         Self::Reference(value)
@@ -4124,6 +4419,7 @@ impl Tag<kind::Em> {
 pub(crate) enum Attr {
     Struct(StructAttr),
     List(ListAttr),
+    Note(NoteAttr),
     Table(TableAttr),
     Layout(LayoutAttr),
 }
@@ -4142,6 +4438,14 @@ impl Attr {
         fn unwrap_list(&self) -> &ListAttr {
             match self {
                 Self::List(attr) => attr,
+                _ => unreachable!(),
+            }
+        }
+
+        #[inline(always)]
+        fn unwrap_note(&self) -> &NoteAttr {
+            match self {
+                Self::Note(attr) => attr,
                 _ => unreachable!(),
             }
         }
@@ -4167,6 +4471,7 @@ impl Ordinal for Attr {
         match self {
             Self::Struct(a) => a.ordinal(),
             Self::List(a) => a.ordinal(),
+            Self::Note(a) => a.ordinal(),
             Self::Table(a) => a.ordinal(),
             Self::Layout(a) => a.ordinal(),
         }
@@ -4189,6 +4494,16 @@ pub(crate) enum StructAttr {
     /// some curves that artistically represent some word. This should be the exact
     /// replacement text of the word.
     ActualText(String),
+    /// The structure elements this one refers to, by their ids (PDF 2.0): the
+    /// heading a table of contents entry names, the note some content cites and the
+    /// citations of a note. Not written before PDF 2.0.
+    Refs(SmallVec<[TagId; 1]>),
+    /// Files associated with this element (`/AF`, PDF 2.0 or PDF/A-3): another
+    /// representation of its content or more about it, such as a formula's MathML.
+    /// Each is written as an embedded file's file specification, which is not listed
+    /// among the document's attachments. Not written where associated files aren't
+    /// supported.
+    AssociatedFiles(SmallVec<[EmbeddedFile; 1]>),
     /// The title, characterizing a specific tag such as `"Chapter 1"`.
     Title(String),
     /// The heading level
@@ -4201,8 +4516,10 @@ impl StructAttr {
     pub(crate) const ALT_TEXT: usize = 2;
     pub(crate) const EXPANDED: usize = 3;
     pub(crate) const ACTUAL_TEXT: usize = 4;
-    pub(crate) const TITLE: usize = 5;
-    pub(crate) const HEADING_LEVEL: usize = 6;
+    pub(crate) const REFS: usize = 5;
+    pub(crate) const ASSOCIATED_FILES: usize = 6;
+    pub(crate) const TITLE: usize = 7;
+    pub(crate) const HEADING_LEVEL: usize = 8;
 
         #[inline(always)]
         fn unwrap_id(&self) -> &TagId {
@@ -4245,6 +4562,22 @@ impl StructAttr {
         }
 
         #[inline(always)]
+        fn unwrap_refs(&self) -> &[TagId] {
+            match self {
+                Self::Refs(val) => val.as_ref(),
+                _ => unreachable!(),
+            }
+        }
+
+        #[inline(always)]
+        fn unwrap_associated_files(&self) -> &[EmbeddedFile] {
+            match self {
+                Self::AssociatedFiles(val) => val.as_ref(),
+                _ => unreachable!(),
+            }
+        }
+
+        #[inline(always)]
         fn unwrap_title(&self) -> &str {
             match self {
                 Self::Title(val) => val.as_ref(),
@@ -4269,6 +4602,8 @@ impl Ordinal for StructAttr {
             Self::AltText(_) => Self::ALT_TEXT,
             Self::Expanded(_) => Self::EXPANDED,
             Self::ActualText(_) => Self::ACTUAL_TEXT,
+            Self::Refs(_) => Self::REFS,
+            Self::AssociatedFiles(_) => Self::ASSOCIATED_FILES,
             Self::Title(_) => Self::TITLE,
             Self::HeadingLevel(_) => Self::HEADING_LEVEL,
         }
@@ -4282,7 +4617,7 @@ pub(crate) enum ListAttr {
 }
 
 impl ListAttr {
-    pub(crate) const NUMBERING: usize = 7;
+    pub(crate) const NUMBERING: usize = 9;
 
         #[inline(always)]
         fn unwrap_numbering(&self) -> ListNumbering {
@@ -4296,6 +4631,31 @@ impl Ordinal for ListAttr {
     fn ordinal(&self) -> usize {
         match self {
             Self::Numbering(_) => Self::NUMBERING,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum NoteAttr {
+    /// The kind of note: a footnote, an endnote, or neither.
+    NoteType(NoteType),
+}
+
+impl NoteAttr {
+    pub(crate) const NOTE_TYPE: usize = 10;
+
+        #[inline(always)]
+        fn unwrap_note_type(&self) -> NoteType {
+            match self {
+                Self::NoteType(val) => *val,
+            }
+        }
+}
+
+impl Ordinal for NoteAttr {
+    fn ordinal(&self) -> usize {
+        match self {
+            Self::NoteType(_) => Self::NOTE_TYPE,
         }
     }
 }
@@ -4321,11 +4681,11 @@ pub(crate) enum TableAttr {
 }
 
 impl TableAttr {
-    pub(crate) const SUMMARY: usize = 8;
-    pub(crate) const HEADER_SCOPE: usize = 9;
-    pub(crate) const CELL_HEADERS: usize = 10;
-    pub(crate) const ROW_SPAN: usize = 11;
-    pub(crate) const COL_SPAN: usize = 12;
+    pub(crate) const SUMMARY: usize = 11;
+    pub(crate) const HEADER_SCOPE: usize = 12;
+    pub(crate) const CELL_HEADERS: usize = 13;
+    pub(crate) const ROW_SPAN: usize = 14;
+    pub(crate) const COL_SPAN: usize = 15;
 
         #[inline(always)]
         fn unwrap_summary(&self) -> &str {
@@ -4447,36 +4807,36 @@ pub(crate) enum LayoutAttr {
 }
 
 impl LayoutAttr {
-    pub(crate) const PLACEMENT: usize = 13;
-    pub(crate) const WRITING_MODE: usize = 14;
-    pub(crate) const B_BOX: usize = 15;
-    pub(crate) const WIDTH: usize = 16;
-    pub(crate) const HEIGHT: usize = 17;
-    pub(crate) const BACKGROUND_COLOR: usize = 18;
-    pub(crate) const BORDER_COLOR: usize = 19;
-    pub(crate) const BORDER_STYLE: usize = 20;
-    pub(crate) const BORDER_THICKNESS: usize = 21;
-    pub(crate) const PADDING: usize = 22;
-    pub(crate) const COLOR: usize = 23;
-    pub(crate) const SPACE_BEFORE: usize = 24;
-    pub(crate) const SPACE_AFTER: usize = 25;
-    pub(crate) const START_INDENT: usize = 26;
-    pub(crate) const END_INDENT: usize = 27;
-    pub(crate) const TEXT_INDENT: usize = 28;
-    pub(crate) const TEXT_ALIGN: usize = 29;
-    pub(crate) const BLOCK_ALIGN: usize = 30;
-    pub(crate) const INLINE_ALIGN: usize = 31;
-    pub(crate) const TABLE_BORDER_STYLE: usize = 32;
-    pub(crate) const TABLE_PADDING: usize = 33;
-    pub(crate) const BASELINE_SHIFT: usize = 34;
-    pub(crate) const LINE_HEIGHT: usize = 35;
-    pub(crate) const TEXT_DECORATION_COLOR: usize = 36;
-    pub(crate) const TEXT_DECORATION_THICKNESS: usize = 37;
-    pub(crate) const TEXT_DECORATION_TYPE: usize = 38;
-    pub(crate) const GLYPH_ORIENTATION_VERTICAL: usize = 39;
-    pub(crate) const COLUMN_COUNT: usize = 40;
-    pub(crate) const COLUMN_GAP: usize = 41;
-    pub(crate) const COLUMN_WIDTHS: usize = 42;
+    pub(crate) const PLACEMENT: usize = 16;
+    pub(crate) const WRITING_MODE: usize = 17;
+    pub(crate) const B_BOX: usize = 18;
+    pub(crate) const WIDTH: usize = 19;
+    pub(crate) const HEIGHT: usize = 20;
+    pub(crate) const BACKGROUND_COLOR: usize = 21;
+    pub(crate) const BORDER_COLOR: usize = 22;
+    pub(crate) const BORDER_STYLE: usize = 23;
+    pub(crate) const BORDER_THICKNESS: usize = 24;
+    pub(crate) const PADDING: usize = 25;
+    pub(crate) const COLOR: usize = 26;
+    pub(crate) const SPACE_BEFORE: usize = 27;
+    pub(crate) const SPACE_AFTER: usize = 28;
+    pub(crate) const START_INDENT: usize = 29;
+    pub(crate) const END_INDENT: usize = 30;
+    pub(crate) const TEXT_INDENT: usize = 31;
+    pub(crate) const TEXT_ALIGN: usize = 32;
+    pub(crate) const BLOCK_ALIGN: usize = 33;
+    pub(crate) const INLINE_ALIGN: usize = 34;
+    pub(crate) const TABLE_BORDER_STYLE: usize = 35;
+    pub(crate) const TABLE_PADDING: usize = 36;
+    pub(crate) const BASELINE_SHIFT: usize = 37;
+    pub(crate) const LINE_HEIGHT: usize = 38;
+    pub(crate) const TEXT_DECORATION_COLOR: usize = 39;
+    pub(crate) const TEXT_DECORATION_THICKNESS: usize = 40;
+    pub(crate) const TEXT_DECORATION_TYPE: usize = 41;
+    pub(crate) const GLYPH_ORIENTATION_VERTICAL: usize = 42;
+    pub(crate) const COLUMN_COUNT: usize = 43;
+    pub(crate) const COLUMN_GAP: usize = 44;
+    pub(crate) const COLUMN_WIDTHS: usize = 45;
 
         #[inline(always)]
         fn unwrap_placement(&self) -> Placement {

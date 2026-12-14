@@ -29,7 +29,12 @@ pub enum EmbedError {
 }
 
 /// An embedded file.
-#[derive(Debug, Clone, Hash)]
+///
+/// Embedded with [`Document::embed_file`](crate::Document::embed_file), it is an
+/// attachment of the document; given to a structure element with
+/// [`Tag::with_associated_files`](crate::tagging::Tag::with_associated_files), it is
+/// an associated file of that element only.
+#[derive(Debug, Clone, Hash, PartialEq)]
 pub struct EmbeddedFile {
     /// The name of the embedded file.
     pub path: String,
@@ -175,7 +180,7 @@ impl AssociationKind {
 }
 
 /// A mime type.
-#[derive(Debug, Clone, Hash)]
+#[derive(Debug, Clone, Hash, PartialEq, Eq)]
 pub struct MimeType(String);
 
 impl MimeType {
