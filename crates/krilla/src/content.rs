@@ -809,9 +809,7 @@ impl ContentBuilder {
                             glyphs,
                             text,
                             reversed,
-                            sc.serialize_settings()
-                                .validators()
-                                .requires_codepoint_mappings(),
+                            sc.serialize_settings().maps_every_glyph_to_unicode(),
                             context_color,
                             font_palette,
                             font_container.clone(),

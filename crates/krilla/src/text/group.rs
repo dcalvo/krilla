@@ -144,7 +144,8 @@ where
             // times in viewers that don't support `ActualText`.
             //
             // However, in case we are for example exporting to PDF/UA, every glyph is required
-            // to have a valid codepoint mapping. So in this case, we still add the codepoints
+            // to have a valid codepoint mapping (`SerializeSettings::map_every_glyph_to_unicode`,
+            // or a validator that requires it). So in this case, we still add the codepoints
             // to each glyph in the cluster, this will result in worse copy-pasting in viewers
             // that don't support `ActualText`.
             if !incompatible_codepoint

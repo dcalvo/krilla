@@ -918,6 +918,7 @@ pub fn settings_1() -> SerializeSettings {
         custom_xmp: None,
         pdf17_compatible: false,
         structure_destinations_before_pdf20: false,
+        map_every_glyph_to_unicode: false,
     }
 }
 
@@ -1143,6 +1144,14 @@ pub fn settings_36() -> SerializeSettings {
     SerializeSettings {
         pdf17_compatible: true,
         ..settings_25()
+    }
+}
+
+/// Every glyph of a cluster mapped to Unicode, without a validator.
+pub fn settings_37() -> SerializeSettings {
+    SerializeSettings {
+        map_every_glyph_to_unicode: true,
+        ..settings_1()
     }
 }
 

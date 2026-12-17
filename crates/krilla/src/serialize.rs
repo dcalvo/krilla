@@ -203,6 +203,22 @@ pub struct SerializeSettings {
     ///
     /// [`StructureDestination`]: crate::destination::StructureDestination
     pub structure_destinations_before_pdf20: bool,
+    /// Whether every glyph gets a Unicode mapping in its font's `/ToUnicode` CMap,
+    /// including each glyph after the first of a cluster (several glyphs for
+    /// one or more characters, as in Devanagari, Thai or Arabic with marks).
+    ///
+    /// By default, only a cluster's first glyph is mapped, to the cluster's
+    /// text, and the others are left unmapped, so that copying text in a reader
+    /// that ignores the `/ActualText` around the cluster doesn't repeat it. With
+    /// this setting, each glyph of the cluster is mapped to the cluster's text,
+    /// as standards that require every glyph to have a Unicode mapping demand
+    /// (PDF/A-4 and PDF/UA-2, ISO 14289-2:2024, 8.4.5); a reader that honours
+    /// `/ActualText` reads the cluster's text once either way.
+    ///
+    /// The validators whose standards require it imply it (the PDF/A levels A
+    /// and U, PDF/A-4, PDF/UA-1); set it for a standard krilla has no
+    /// validator for, such as PDF/UA-2.
+    pub map_every_glyph_to_unicode: bool,
 }
 
 pub type RenderSvgGlyphFn = fn(&[u8], rgb::Color, GlyphId, (f32, f32), &mut Surface) -> Option<()>;
@@ -214,6 +230,13 @@ impl SerializeSettings {
 
     pub(crate) fn validators(&self) -> Validators {
         self.configuration.validators()
+    }
+
+    /// Whether every glyph of a cluster gets a Unicode mapping, not only its first:
+    /// [`SerializeSettings::map_every_glyph_to_unicode`], or a validator that
+    /// requires it.
+    pub(crate) fn maps_every_glyph_to_unicode(&self) -> bool {
+        self.map_every_glyph_to_unicode || self.validators().requires_codepoint_mappings()
     }
 
     /// Whether the `/AF` key is supported, accounting for the PDF version and active standards.
@@ -238,6 +261,7 @@ impl Default for SerializeSettings {
             custom_xmp: None,
             pdf17_compatible: false,
             structure_destinations_before_pdf20: false,
+            map_every_glyph_to_unicode: false,
         }
     }
 }

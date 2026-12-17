@@ -287,6 +287,17 @@ fn text_simple_ttf(page: &mut Page) {
 
 #[snapshot]
 fn text_complex(page: &mut Page) {
+    text_complex_impl(page);
+}
+
+/// As `text_complex`, with every glyph of a cluster mapped to Unicode: the
+/// `/ToUnicode` CMap also maps the glyphs after a cluster's first to its text.
+#[snapshot(settings_37)]
+fn text_complex_every_glyph_mapped(page: &mut Page) {
+    text_complex_impl(page);
+}
+
+fn text_complex_impl(page: &mut Page) {
     let mut surface = page.surface();
     surface.draw_text(
         Point::from_xy(0.0, 50.0),
